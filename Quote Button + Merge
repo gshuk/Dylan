@@ -1,0 +1,159 @@
+
+try 
+{
+	//
+	//
+	data = zoho.writer.getAllFields("jdqtvc54c1062e4254e98ad7f9cf916c8a640","zohowriter");
+	str = "";
+	for each  id in data.get("merge")
+	{
+		str = str + ", " + id.get("id");
+	}
+	//info str;
+	contact = estimate;
+	info contact;
+	//info zoho.books.getRecordsByID("Contacts","894484271",estimate.get("customer_id"), "zbooks");
+	conEmail = zoho.books.getRecordsByID("Contacts","894484271",estimate.get("customer_id"),"zbooks").get("contact").get("email");
+	info "conEmail " + conEmail;
+	zconId = zoho.books.getRecordsByID("Contacts","894484271",estimate.get("customer_id"),"zbooks").get("contact").get("zcrm_contact_id");
+	//info zconId;
+	zAccId = zoho.books.getRecordsByID("Contacts","894484271",estimate.get("customer_id"),"zbooks").get("contact").get("zcrm_account_id");
+	pdlist = list();
+	mp = Map();
+	mp.put("Subject",ifnull(contact.get("customer_name"),"Quote"));
+	mp.put("Contact_Name",zconId);
+	mp.put("Account_Name",zAccId);
+	mp.put("Books_Id",estimate.get("estimate_id"));
+	//info mp;
+	itemMp = Map();
+	itemMp.put("product",6914939000000815085);
+	itemMp.put("quantity",1);
+	itemMp.put("list_price",1);
+	pdlist.add(itemMp);
+	mp.put("Product_Details",pdlist);
+	quoteCre = zoho.crm.createRecord("Quotes",mp);
+	document_id = "jdqtvc54c1062e4254e98ad7f9cf916c8a640";
+	productList = list();
+	productDetails = Map();
+	address = estimate.get("billing_address");
+	street = address.get("address");
+	if(street == null || street == "")
+	{
+		street = address.get("street2");
+	}
+	shipAddres = estimate.get("shipping_address");
+	shipSt = shipAddres.get("address");
+	if(shipSt == null || shipSt == "")
+	{
+		shipSt = shipAddres.get("street2");
+	}
+	accName = contact.get("customer_name");
+	mp = Map();
+	mp.put("id",quoteCre.get("id"));
+	mp.put("Account_Name.Account_Name",contact.get("customer_name"));
+	mp.put("Account_Name",contact.get("customer_name"));
+	mp.put("Billing_Street",street);
+	mp.put("Billing_City",address.get("city"));
+	mp.put("Billing_Country",address.get("country"));
+	mp.put("Billing_Code",address.get("zip"));
+	mp.put("Billing_State",address.get("state"));
+	mp.put("Shipping_Street",shipSt);
+	mp.put("Shipping_City",shipAddres.get("city"));
+	mp.put("Shipping_Country",shipAddres.get("country"));
+	mp.put("Shipping_Code",shipAddres.get("zip"));
+	mp.put("Shipping_State",shipAddres.get("state"));
+	mp.put("Created_Time",contact.get("date").toString("MM/dd/yyyy"));
+	if(contact.get("expiry_date") != null && contact.get("expiry_date") != "")
+	{
+		mp.put("Valid_Till",contact.get("expiry_date_formatted"));
+	}
+	else
+	{
+		mp.put("Valid_Till",contact.get("date").addDay(60).toString("MM/dd/yyyy"));
+	}
+	mp.put("Sub_Total",contact.get("sub_total_formatted"));
+	mp.put("Grand_Total",contact.get("total_formatted"));
+	mp.put("Quote_Number",contact.get("estimate_number"));
+	info mp;
+	quotedItems = contact.get("line_items");
+	itemLi = list();
+	fieldsMp = Map();
+	i = 0;
+	for each  item in quotedItems
+	{
+		i = i + 1;
+		itemMp = Map();
+		itemMp.put("Quoted_Items.Sequence_Number",i);
+		itemMp.put("Quoted_Items.Product_Name",item.get("name"));
+		itemMp.put("Quoted_Items.Description",item.get("description"));
+		itemMp.put("Quoted_Items.Quantity",item.get("quantity"));
+		itemMp.put("Quoted_Items.List_Price",item.get("rate_formatted"));
+		itemMp.put("Quoted_Items.Total",item.get("item_total_formatted"));
+		itemLi.add(itemMp);
+	}
+	mp.put("Quoted_Items",itemLi);
+	//info mp;
+	//
+	// call = invokeurl
+	// [
+	// url :"https://www.zohoapis.com/books/v3/estimates/"+estimate.get("estimate_id")+"?organization_id=894484271"
+	// 	type :GET
+	// 	connection:"zbooks"
+	// ];
+	// info call;
+	// email = call.get("estimate").get("")
+	//
+	merge_detail = Map();
+	merge_detail.put("merge_data",{"data":mp});
+	fileName = accName + " Quote";
+	signerList = List();
+	signerObj1 = Map();
+	signerObj1.put("recipient_1",conEmail);
+	signerObj1.put("action_type","sign");
+	signerObj1.put("language","en");
+	signerList.add(signerObj1);
+	//
+	//info conEmail
+	option_settings = Map();
+	option_settings.put("message","Please find the Quote to be signed here");
+	//option_settings.put("test_mode","true");
+	//info option_settings;
+	response = zoho.writer.mergeAndSign(document_id,merge_detail,fileName,signerList,option_settings,"zohowriter");
+	//info response;
+	if(conEmail != null && conEmail != "")
+	{
+		response2 = zoho.books.markStatus("Estimates","894484271",estimate.get("estimate_id"),"Sent","zbooks");
+		info "response2 " + response2;
+		number = estimate.get("estimate_number");
+		resultMap = Map();
+		resultMap.put("message","Sent Estimate number - " + number);
+		resultMap.put("code",0);
+	}
+	else
+	{
+		resultMap = Map();
+		resultMap.put("message","No email");
+		resultMap.put("code",1);
+	}
+	// params = map();
+	// params.put("merge_data",{"data":mp}); 
+	// params.put("service_name","zohosign"); 
+	// params.put("filename","Quote"); 
+	// params.put("signer_data",signerList); 
+	// params.put("test_mode","true");  //optional
+	// params.put("message", "Please find the document to be signed here");   //optional
+	// signCall = invokeurl
+	// [
+	// 	url: "https://www.zohoapis.com/writer/api/v1/documents/"+document_id+"/merge/sign"
+	// 	type: POST
+	// 	parameters: params
+	// 	connection: "zohowriter"
+	// ];
+	// info signCall;
+}
+catch (e)
+{
+	info e;
+}
+// 0 - Success ; Other than 0 will consider as failure
+return resultMap;
